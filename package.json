@@ -23,7 +23,10 @@
     "db:revert": "typeorm-ts-node-commonjs migration:revert -d src/data-source.ts",
     "db:seed": "ts-node src/seed.ts",
     "db:setup": "npm run db:migrate && npm run db:seed",
-    "db:migrate:prod": "node dist/run-migrations.js"
+    "db:migrate:prod": "node dist/run-migrations.js",
+    "web:dev": "npm --prefix web run dev",
+    "web:build": "npm --prefix web run build",
+    "start:all": "npm run web:build && npm run start:dev"
   },
   "dependencies": {
     "@nestjs/common": "^11.0.1",

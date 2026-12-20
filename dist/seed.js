@@ -276,6 +276,51 @@ async function seed() {
                 await permissionRepository.save(permissionRepository.create(row));
             }
         }
+        const posts = await collectionRepository.findOneOrFail({
+            where: { slug: 'posts' },
+        });
+        if (!(await entryRepository.findOne({
+            where: { collectionId: posts.id, locale: 'en' },
+        }))) {
+            const data = {
+                title: 'The desk is open',
+                slug: 'the-desk-is-open',
+                excerpt: 'Folio now has a public journal and an editorial desk.',
+                body: 'This first story was seeded so the public site has something to read.\n\nSign in at /admin, write another post, and publish it.',
+            };
+            await entryRepository.save(entryRepository.create({
+                collectionId: posts.id,
+                locale: 'en',
+                slug: data.slug,
+                status: entry_entity_1.EntryStatus.PUBLISHED,
+                data,
+                publishedData: data,
+                publishedAt: new Date(),
+                authorId: admin.id,
+            }));
+        }
+        const pages = await collectionRepository.findOneOrFail({
+            where: { slug: 'pages' },
+        });
+        if (!(await entryRepository.findOne({
+            where: { collectionId: pages.id, slug: 'about', locale: 'en' },
+        }))) {
+            const data = {
+                title: 'About Folio',
+                slug: 'about',
+                body: 'Folio is an original headless CMS: typed collections, drafts, revisions, and a public delivery API.',
+            };
+            await entryRepository.save(entryRepository.create({
+                collectionId: pages.id,
+                locale: 'en',
+                slug: 'about',
+                status: entry_entity_1.EntryStatus.PUBLISHED,
+                data,
+                publishedData: data,
+                publishedAt: new Date(),
+                authorId: admin.id,
+            }));
+        }
         const defaults = {
             siteName: 'CMS Service',
             allowPublicRegistration: false,

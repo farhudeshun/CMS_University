@@ -23,11 +23,14 @@ docker compose up -d db minio
 cp .env.example .env
 npm run db:setup
 npm run start:dev
+npm run web:dev
 ```
 
-- API: http://localhost:3000/v1 (or whatever `PORT` is set to)
-- Swagger: http://localhost:3000/api/docs
-- Health: http://localhost:3000/v1/health
+- Public site: http://localhost:5173
+- Admin desk: http://localhost:5173/admin
+- API: http://localhost:30000/v1 (or whatever `PORT` is set to)
+- Swagger: http://localhost:30000/api/docs
+- Health: http://localhost:30000/v1/health
 - Seeded admin: `admin@example.com` / `admin12345` — change it
 
 ## Core routes
@@ -51,24 +54,26 @@ npm run start:dev
 ## Example
 
 ```bash
-TOKEN=$(curl -s localhost:3000/v1/auth/login \
+TOKEN=$(curl -s localhost:30000/v1/auth/login \
   -H 'Content-Type: application/json' \
   -d '{"email":"admin@example.com","password":"admin12345"}' | jq -r .accessToken)
 
-curl -s localhost:3000/v1/collections/posts/entries \
+curl -s localhost:30000/v1/collections/posts/entries \
   -H "Authorization: Bearer $TOKEN" \
   -H 'Content-Type: application/json' \
   -d '{"data":{"title":"Hello","body":"First post"}}'
 
 # after publish:
-curl -s localhost:3000/v1/delivery/posts/hello
+curl -s localhost:30000/v1/delivery/posts/hello
 ```
 
 ## Scripts
 
 | Command | Purpose |
 |---------|---------|
-| `npm run start:dev` | Watch-mode server |
+| `npm run start:dev` | Watch-mode API server |
+| `npm run web:dev` | Public site + admin UI |
+| `npm run web:build` | Build the frontend |
 | `npm test` | Unit tests |
 | `npm run test:e2e` | End-to-end tests |
 | `npm run db:setup` | Migrate + seed |

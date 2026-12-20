@@ -1,0 +1,14 @@
+import react from '@vitejs/plugin-react';
+import { defineConfig } from 'vite';
+
+export default defineConfig({
+  plugins: [react()],
+  server: {
+    port: 5173,
+    proxy: {
+      '/v1': 'http://localhost:30000',
+      '/uploads': 'http://localhost:30000',
+      '/api': 'http://localhost:30000',
+    },
+  },
+});
