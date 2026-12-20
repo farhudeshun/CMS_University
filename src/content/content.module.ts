@@ -1,15 +1,15 @@
 import { Module } from '@nestjs/common';
-import { TypeOrmModule } from '@nestjs/typeorm';
-import { CategoriesController } from './categories.controller';
-import { Category } from './category.entity';
-import { Content } from './content.entity';
+import { AuthModule } from '../auth/auth.module';
+import { EntriesModule } from '../entries/entries.module';
+import {
+  CategoriesController,
+  TagsController,
+} from './taxonomy.compat.controller';
 import { ContentController } from './content.controller';
 import { ContentService } from './content.service';
-import { TagsController } from './tags.controller';
-import { Tag } from './tag.entity';
 
 @Module({
-  imports: [TypeOrmModule.forFeature([Content, Category, Tag])],
+  imports: [EntriesModule, AuthModule],
   controllers: [ContentController, CategoriesController, TagsController],
   providers: [ContentService],
   exports: [ContentService],

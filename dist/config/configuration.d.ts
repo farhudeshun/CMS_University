@@ -14,6 +14,19 @@ declare const _default: () => {
         refreshExpiresInDays: number;
     };
     corsOrigin: string;
-    uploadDir: string;
+    storage: {
+        driver: string;
+        uploadDir: string;
+        minio: {
+            endpoint: string;
+            port: number;
+            accessKey: string;
+            secretKey: string;
+            bucket: string;
+            useSsl: boolean;
+            publicUrl: string;
+            presignExpirySecs: number;
+        };
+    };
 };
 export default _default;

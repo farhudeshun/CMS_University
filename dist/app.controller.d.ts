@@ -4,7 +4,9 @@ export declare class AppController {
     constructor(appService: AppService);
     getInfo(): {
         name: string;
+        version: string;
         docs: string;
         health: string;
+        delivery: string;
     };
 }

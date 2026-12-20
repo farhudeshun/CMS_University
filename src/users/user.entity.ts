@@ -28,6 +28,9 @@ export class User {
   @Column({ type: 'enum', enum: Role, default: Role.AUTHOR })
   role: Role;
 
+  @Column({ default: true })
+  isActive: boolean;
+
   @OneToMany(() => RefreshToken, (token) => token.user)
   refreshTokens: RefreshToken[];
 

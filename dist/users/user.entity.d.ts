@@ -6,6 +6,7 @@ export declare class User {
     name?: string;
     passwordHash: string;
     role: Role;
+    isActive: boolean;
     refreshTokens: RefreshToken[];
     createdAt: Date;
     updatedAt: Date;

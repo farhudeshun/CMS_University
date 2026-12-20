@@ -49,9 +49,10 @@ exports.UsersController = void 0;
 const common_1 = require("@nestjs/common");
 const swagger_1 = require("@nestjs/swagger");
 const bcrypt = __importStar(require("bcryptjs"));
+const cms_auth_guard_1 = require("../auth/cms-auth.guard");
 const roles_decorator_1 = require("../common/decorators/roles.decorator");
 const roles_guard_1 = require("../common/guards/roles.guard");
-const jwt_auth_guard_1 = require("../auth/jwt-auth.guard");
+const create_user_dto_1 = require("./dto/create-user.dto");
 const update_profile_dto_1 = require("./dto/update-profile.dto");
 const update_user_dto_1 = require("./dto/update-user.dto");
 const users_service_1 = require("./users.service");
@@ -65,11 +66,17 @@ let UsersController = class UsersController {
         return this.sanitize(user);
     }
     async updateMe(req, dto) {
+        const current = await this.usersService.findByIdOrFail(req.user.id);
         const data = {};
         if (dto.name !== undefined)
             data.name = dto.name;
-        if (dto.newPassword)
+        if (dto.newPassword) {
+            if (!dto.currentPassword ||
+                !(await bcrypt.compare(dto.currentPassword, current.passwordHash))) {
+                throw new common_1.UnauthorizedException('Current password is required');
+            }
             data.passwordHash = await bcrypt.hash(dto.newPassword, 10);
+        }
         const user = await this.usersService.update(req.user.id, data);
         return this.sanitize(user);
     }
@@ -87,6 +94,20 @@ let UsersController = class UsersController {
             },
         };
     }
+    async create(dto) {
+        const existing = await this.usersService.findByEmail(dto.email);
+        if (existing) {
+            throw new common_1.ConflictException('Email already registered');
+        }
+        const user = await this.usersService.create({
+            email: dto.email,
+            passwordHash: await bcrypt.hash(dto.password, 10),
+            name: dto.name,
+            role: dto.role ?? roles_decorator_1.Role.AUTHOR,
+            isActive: dto.isActive ?? true,
+        });
+        return this.sanitize(user);
+    }
     async findOne(id) {
         return this.sanitize(await this.usersService.findByIdOrFail(id));
     }
@@ -96,6 +117,8 @@ let UsersController = class UsersController {
             data.name = dto.name;
         if (dto.role !== undefined)
             data.role = dto.role;
+        if (dto.isActive !== undefined)
+            data.isActive = dto.isActive;
         if (dto.newPassword)
             data.passwordHash = await bcrypt.hash(dto.newPassword, 10);
         const user = await this.usersService.update(id, data);
@@ -111,6 +134,7 @@ let UsersController = class UsersController {
             email: user.email,
             name: user.name,
             role: user.role,
+            isActive: user.isActive ?? true,
             createdAt: user.createdAt,
         };
     }
@@ -142,6 +166,14 @@ __decorate([
 ], UsersController.prototype, "findAll", null);
 __decorate([
     (0, roles_decorator_1.Roles)(roles_decorator_1.Role.ADMIN),
+    (0, common_1.Post)(),
+    __param(0, (0, common_1.Body)()),
+    __metadata("design:type", Function),
+    __metadata("design:paramtypes", [create_user_dto_1.CreateUserDto]),
+    __metadata("design:returntype", Promise)
+], UsersController.prototype, "create", null);
+__decorate([
+    (0, roles_decorator_1.Roles)(roles_decorator_1.Role.ADMIN),
     (0, common_1.Get)(':id'),
     __param(0, (0, common_1.Param)('id', common_1.ParseIntPipe)),
     __metadata("design:type", Function),
@@ -168,7 +200,7 @@ __decorate([
 exports.UsersController = UsersController = __decorate([
     (0, swagger_1.ApiTags)('users'),
     (0, swagger_1.ApiBearerAuth)(),
-    (0, common_1.UseGuards)(jwt_auth_guard_1.JwtAuthGuard, roles_guard_1.RolesGuard),
+    (0, common_1.UseGuards)(cms_auth_guard_1.CmsAuthGuard, roles_guard_1.RolesGuard),
     (0, common_1.Controller)('users'),
     __metadata("design:paramtypes", [users_service_1.UsersService])
 ], UsersController);

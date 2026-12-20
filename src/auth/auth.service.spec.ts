@@ -18,6 +18,7 @@ describe('AuthService', () => {
     name: 'Test',
     passwordHash: 'hash',
     role: Role.AUTHOR,
+    isActive: true,
   };
 
   const usersService = {

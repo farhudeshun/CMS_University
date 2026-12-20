@@ -21,7 +21,20 @@ export const envValidationSchema = Joi.object({
   JWT_REFRESH_EXPIRES_DAYS: Joi.number().integer().min(1).default(7),
 
   CORS_ORIGIN: Joi.string().default('*'),
+
+  STORAGE_DRIVER: Joi.string().valid('local', 'minio').default('local'),
   UPLOAD_DIR: Joi.string().default('./uploads'),
+  MINIO_ENDPOINT: Joi.string().default('localhost'),
+  MINIO_PORT: Joi.number().default(9000),
+  MINIO_ACCESS_KEY: Joi.string().default('minioadmin'),
+  MINIO_SECRET_KEY: Joi.string().default('minioadmin'),
+  MINIO_BUCKET: Joi.string().default('cms-media'),
+  MINIO_USE_SSL: Joi.boolean().default(false),
+  MINIO_PUBLIC_URL: Joi.string()
+    .uri({ allowRelative: false })
+    .allow('')
+    .optional(),
+  MINIO_PRESIGN_EXPIRY_SECS: Joi.number().integer().min(60).default(86400),
 
   ADMIN_EMAIL: Joi.string().email().default('admin@example.com'),
   ADMIN_PASSWORD: Joi.string().min(8).default('admin12345'),

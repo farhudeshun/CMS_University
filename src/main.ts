@@ -37,7 +37,9 @@ async function bootstrap() {
 
   const swaggerConfig = new DocumentBuilder()
     .setTitle('CMS Service API')
-    .setDescription('Content management service with JWT auth, roles and media')
+    .setDescription(
+      'Headless CMS with collections, drafts, revisions, locales, media, webhooks and delivery APIs',
+    )
     .setVersion('1.0')
     .addBearerAuth()
     .build();

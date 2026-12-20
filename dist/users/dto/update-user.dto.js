@@ -17,6 +17,7 @@ class UpdateUserDto {
     name;
     role;
     newPassword;
+    isActive;
 }
 exports.UpdateUserDto = UpdateUserDto;
 __decorate([
@@ -39,4 +40,10 @@ __decorate([
     (0, class_validator_1.MinLength)(8),
     __metadata("design:type", String)
 ], UpdateUserDto.prototype, "newPassword", void 0);
+__decorate([
+    (0, swagger_1.ApiPropertyOptional)(),
+    (0, class_validator_1.IsOptional)(),
+    (0, class_validator_1.IsBoolean)(),
+    __metadata("design:type", Boolean)
+], UpdateUserDto.prototype, "isActive", void 0);
 //# sourceMappingURL=update-user.dto.js.map

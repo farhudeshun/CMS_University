@@ -20,6 +20,7 @@ let User = class User {
     name;
     passwordHash;
     role;
+    isActive;
     refreshTokens;
     createdAt;
     updatedAt;
@@ -46,6 +47,10 @@ __decorate([
     (0, typeorm_1.Column)({ type: 'enum', enum: roles_decorator_1.Role, default: roles_decorator_1.Role.AUTHOR }),
     __metadata("design:type", String)
 ], User.prototype, "role", void 0);
+__decorate([
+    (0, typeorm_1.Column)({ default: true }),
+    __metadata("design:type", Boolean)
+], User.prototype, "isActive", void 0);
 __decorate([
     (0, typeorm_1.OneToMany)(() => refresh_token_entity_1.RefreshToken, (token) => token.user),
     __metadata("design:type", Array)

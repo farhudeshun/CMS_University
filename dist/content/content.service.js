@@ -8,158 +8,112 @@ var __decorate = (this && this.__decorate) || function (decorators, target, key,
 var __metadata = (this && this.__metadata) || function (k, v) {
     if (typeof Reflect === "object" && typeof Reflect.metadata === "function") return Reflect.metadata(k, v);
 };
-var __param = (this && this.__param) || function (paramIndex, decorator) {
-    return function (target, key) { decorator(target, key, paramIndex); }
-};
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.ContentService = void 0;
 const common_1 = require("@nestjs/common");
-const typeorm_1 = require("@nestjs/typeorm");
-const typeorm_2 = require("typeorm");
-const category_entity_1 = require("./category.entity");
+const entries_service_1 = require("../entries/entries.service");
+const entry_entity_1 = require("../entries/entry.entity");
 const content_entity_1 = require("./content.entity");
-const tag_entity_1 = require("./tag.entity");
 let ContentService = class ContentService {
-    contentRepository;
-    categoryRepository;
-    tagRepository;
-    constructor(contentRepository, categoryRepository, tagRepository) {
-        this.contentRepository = contentRepository;
-        this.categoryRepository = categoryRepository;
-        this.tagRepository = tagRepository;
+    entriesService;
+    constructor(entriesService) {
+        this.entriesService = entriesService;
     }
     async findAll(query, options = {}) {
-        const page = query.page ?? 1;
-        const limit = query.limit ?? 10;
-        const qb = this.contentRepository
-            .createQueryBuilder('content')
-            .leftJoinAndSelect('content.author', 'author')
-            .leftJoinAndSelect('content.categories', 'category')
-            .leftJoinAndSelect('content.tags', 'tag')
-            .orderBy('content.createdAt', 'DESC')
-            .skip((page - 1) * limit)
-            .take(limit);
-        if (options.publicOnly) {
-            qb.andWhere('content.status = :status', {
-                status: content_entity_1.ContentStatus.PUBLISHED,
+        if (options.publicOnly || !options.user) {
+            const result = await this.entriesService.deliveryList('posts', {
+                page: query.page,
+                limit: query.limit,
+                search: query.search,
+                slug: undefined,
             });
+            return {
+                items: result.items.map((item) => this.toLegacy(item)),
+                meta: result.meta,
+            };
         }
-        else if (query.status) {
-            qb.andWhere('content.status = :status', { status: query.status });
-        }
-        if (query.category) {
-            qb.innerJoin('content.categories', 'filterCategory', 'filterCategory.slug = :categorySlug', { categorySlug: query.category });
-        }
-        if (query.tag) {
-            qb.innerJoin('content.tags', 'filterTag', 'filterTag.slug = :tagSlug', {
-                tagSlug: query.tag,
-            });
-        }
-        if (query.search) {
-            qb.andWhere('(content.title ILIKE :q OR content.body ILIKE :q)', {
-                q: `%${query.search}%`,
-            });
-        }
-        const [items, total] = await qb.getManyAndCount();
+        const result = await this.entriesService.findAll('posts', {
+            page: query.page,
+            limit: query.limit,
+            search: query.search,
+            status: query.status === content_entity_1.ContentStatus.PUBLISHED
+                ? entry_entity_1.EntryStatus.PUBLISHED
+                : query.status === content_entity_1.ContentStatus.DRAFT
+                    ? entry_entity_1.EntryStatus.DRAFT
+                    : undefined,
+        }, options.user);
         return {
-            items,
-            meta: { total, page, limit, pages: Math.ceil(total / limit) },
+            items: result.items.map((item) => this.toLegacy(item)),
+            meta: result.meta,
         };
     }
     async findBySlug(slug, options = {}) {
-        const where = { slug };
-        if (options.publicOnly) {
-            where.status = content_entity_1.ContentStatus.PUBLISHED;
+        if (options.publicOnly || !options.user) {
+            const entry = await this.entriesService.deliveryOne('posts', slug, {});
+            return this.toLegacy(entry);
         }
-        const content = await this.contentRepository.findOne({
-            where,
-            relations: { author: true, categories: true, tags: true },
-        });
-        if (!content) {
+        const list = await this.entriesService.findAll('posts', { slug, limit: 1 }, options.user);
+        const entry = list.items[0];
+        if (!entry) {
             throw new common_1.NotFoundException(`Content with slug "${slug}" not found`);
         }
-        return content;
+        return this.toLegacy(entry);
     }
-    async findById(id) {
-        const content = await this.contentRepository.findOne({
-            where: { id },
-            relations: { author: true, categories: true, tags: true },
-        });
-        if (!content) {
-            throw new common_1.NotFoundException(`Content #${id} not found`);
-        }
-        return content;
-    }
-    async create(dto, authorId) {
-        await this.assertSlugFree(dto.slug);
-        const categories = await this.resolveCategories(dto.categorySlugs);
-        const tags = await this.resolveTags(dto.tagSlugs);
-        const content = this.contentRepository.create({
-            title: dto.title,
+    async create(dto, user) {
+        const created = await this.entriesService.create('posts', {
             slug: dto.slug,
-            body: dto.body ?? '',
-            status: dto.status ?? content_entity_1.ContentStatus.DRAFT,
-            publishedAt: dto.status === content_entity_1.ContentStatus.PUBLISHED ? new Date() : undefined,
-            authorId,
-            categories,
-            tags,
-        });
-        return this.contentRepository.save(content);
-    }
-    async update(slug, dto) {
-        const content = await this.findBySlug(slug);
-        if (dto.slug && dto.slug !== content.slug) {
-            await this.assertSlugFree(dto.slug);
-            content.slug = dto.slug;
+            data: {
+                title: dto.title,
+                slug: dto.slug,
+                body: dto.body ?? '',
+            },
+        }, user);
+        if (dto.status === content_entity_1.ContentStatus.PUBLISHED) {
+            return this.toLegacy(await this.entriesService.publish('posts', created.id, user));
         }
-        if (dto.title !== undefined)
-            content.title = dto.title;
-        if (dto.body !== undefined)
-            content.body = dto.body;
-        if (dto.status !== undefined && dto.status !== content.status) {
-            content.status = dto.status;
-            content.publishedAt =
-                dto.status === content_entity_1.ContentStatus.PUBLISHED
-                    ? (content.publishedAt ?? new Date())
-                    : undefined;
-        }
-        if (dto.categorySlugs !== undefined) {
-            content.categories = await this.resolveCategories(dto.categorySlugs);
-        }
-        if (dto.tagSlugs !== undefined) {
-            content.tags = await this.resolveTags(dto.tagSlugs);
-        }
-        return this.contentRepository.save(content);
+        return this.toLegacy(created);
     }
-    async remove(slug) {
-        const content = await this.findBySlug(slug);
-        await this.contentRepository.remove(content);
-    }
-    async assertSlugFree(slug) {
-        const existing = await this.contentRepository.findOne({ where: { slug } });
-        if (existing) {
-            throw new common_1.ConflictException(`Slug "${slug}" is already in use`);
+    async update(slug, dto, user) {
+        const current = await this.findBySlug(slug, { user });
+        const updated = await this.entriesService.update('posts', current.id, {
+            slug: dto.slug,
+            data: {
+                ...(dto.title !== undefined ? { title: dto.title } : {}),
+                ...(dto.slug !== undefined ? { slug: dto.slug } : {}),
+                ...(dto.body !== undefined ? { body: dto.body } : {}),
+            },
+        }, user);
+        if (dto.status === content_entity_1.ContentStatus.PUBLISHED) {
+            return this.toLegacy(await this.entriesService.publish('posts', updated.id, user));
         }
+        if (dto.status === content_entity_1.ContentStatus.DRAFT) {
+            return this.toLegacy(await this.entriesService.unpublish('posts', updated.id, user));
+        }
+        return this.toLegacy(updated);
     }
-    async resolveCategories(slugs) {
-        if (!slugs || slugs.length === 0)
-            return [];
-        return this.categoryRepository.findBy({ slug: (0, typeorm_2.In)(slugs) });
+    async remove(slug, user) {
+        const current = await this.findBySlug(slug, { user });
+        await this.entriesService.remove('posts', current.id, user);
     }
-    async resolveTags(slugs) {
-        if (!slugs || slugs.length === 0)
-            return [];
-        return this.tagRepository.findBy({ slug: (0, typeorm_2.In)(slugs) });
+    toLegacy(entry) {
+        return {
+            id: entry.id,
+            title: entry.data.title,
+            slug: entry.slug ?? entry.data.slug,
+            body: entry.data.body ?? '',
+            status: entry.status,
+            publishedAt: entry.publishedAt,
+            author: entry.author,
+            categories: entry.data.categories ?? [],
+            tags: entry.data.tags ?? [],
+            createdAt: entry.createdAt,
+            updatedAt: entry.updatedAt,
+        };
     }
 };
 exports.ContentService = ContentService;
 exports.ContentService = ContentService = __decorate([
     (0, common_1.Injectable)(),
-    __param(0, (0, typeorm_1.InjectRepository)(content_entity_1.Content)),
-    __param(1, (0, typeorm_1.InjectRepository)(category_entity_1.Category)),
-    __param(2, (0, typeorm_1.InjectRepository)(tag_entity_1.Tag)),
-    __metadata("design:paramtypes", [typeorm_2.Repository,
-        typeorm_2.Repository,
-        typeorm_2.Repository])
+    __metadata("design:paramtypes", [entries_service_1.EntriesService])
 ], ContentService);
 //# sourceMappingURL=content.service.js.map

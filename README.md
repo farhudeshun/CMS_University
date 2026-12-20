@@ -1,153 +1,81 @@
 # CMS Service
 
-A production-ready content management API built with [NestJS](https://nestjs.com), TypeORM and PostgreSQL.
+An original headless CMS API built with NestJS, TypeORM and PostgreSQL. It is modeled on the practices used by mature content platforms: typed collections, draft/publish, revisions, localization, a media library, role permissions, API tokens, webhooks and a public delivery API.
 
 ## Features
 
-- **Auth** — register / login with bcrypt-hashed passwords, short-lived JWT access tokens (15m) and rotating refresh tokens (7d) with reuse detection
-- **Roles (RBAC)** — `admin`, `editor`, `author` with a global-capable `RolesGuard`
-- **Content** — articles with draft/published lifecycle, pagination, full-text-ish search, category & tag taxonomy (many-to-many)
-- **Visibility rules** — anonymous callers only see published content; authenticated callers see drafts too
-- **Media** — multipart upload (images/PDF/MP4, 10 MB limit), stored on disk and served at `/uploads/*`
-- **Users** — self-service profile, admin user management
-- **Ops** — `/v1/health` (DB ping), rate limiting, helmet, CORS, Joi-validated env config, structured Swagger docs
-- **Database discipline** — schema managed exclusively by TypeORM migrations + idempotent seed script (no `synchronize`)
-- **Docker** — multi-stage image + compose stack (app + Postgres 16)
+- **Collections** — define content types and fields (`string`, `richtext`, `media`, `relation`, `uid`, …)
+- **Entries** — draft / published / archived lifecycle, scheduled publishing, preview tokens
+- **Revisions** — every change is versioned and restorable
+- **Locales** — per-entry localization with a default locale
+- **Delivery API** — public read access to published content, with `populate` and preview
+- **Compatibility API** — `/v1/content`, `/v1/categories`, `/v1/tags` still work for post-style clients
+- **Media library** — magic-byte validated uploads, folders, alt/caption, local disk or MinIO
+- **Auth** — JWT + rotating refresh tokens, invite-only users by default, hashed API tokens
+- **RBAC** — admin / editor / author plus per-collection permission rows and ownership scopes
+- **Ops** — webhooks with HMAC signatures, audit log, health checks, rate limits, Swagger
 
-## Quick start (local)
+## Quick start
 
 ```bash
-# 1. Install dependencies
 npm install
-
-# 2. Start Postgres (Docker)
-docker compose up -d db
-
-# 3. Configure environment
-cp .env.example .env          # adjust if needed
-
-# 4. Apply migrations + seed admin/taxonomy
+docker compose up -d db minio
+cp .env.example .env
 npm run db:setup
-
-# 5. Run in watch mode
 npm run start:dev
 ```
 
-> **Port note:** the compose file publishes Postgres on host port **5440**
-> (container port stays 5432) to avoid clashing with other local Postgres
-> containers. If 5432 is free on your machine you can change the mapping in
-> `docker-compose.yml` and `DB_PORT` in `.env` back to `5432`.
-
-- API: http://localhost:3000/v1/...
+- API: http://localhost:3000/v1 (or whatever `PORT` is set to)
 - Swagger: http://localhost:3000/api/docs
 - Health: http://localhost:3000/v1/health
-- Default admin (from seed): `admin@example.com` / `admin12345` — **change it**
+- Seeded admin: `admin@example.com` / `admin12345` — change it
 
-## Full stack via Docker
+## Core routes
 
-```bash
-JWT_SECRET=$(openssl rand -hex 32) docker compose up --build -d
-```
+| Method | Path | Auth | Purpose |
+|--------|------|------|---------|
+| POST | `/v1/auth/login` | — | Access + refresh tokens |
+| GET | `/v1/collections` | JWT/API token | List content types |
+| POST | `/v1/collections` | admin | Create a content type |
+| GET/POST | `/v1/collections/:slug/entries` | JWT/API token | Manage entries |
+| POST | `/v1/collections/:slug/entries/:id/publish` | JWT/API token | Publish |
+| GET | `/v1/collections/:slug/entries/:id/revisions` | JWT/API token | History |
+| POST | `/v1/collections/:slug/entries/:id/preview-token` | JWT/API token | Draft preview |
+| GET | `/v1/delivery/:collection` | — | Published entries |
+| GET | `/v1/delivery/:collection/:slug?preview=` | — | Published entry or preview |
+| POST | `/v1/media/upload` | JWT/API token | Upload asset |
+| POST | `/v1/api-tokens` | admin | Machine credentials |
+| POST | `/v1/webhooks` | admin | Event subscriptions |
+| GET | `/v1/audit-logs` | admin | Audit trail |
 
-Note: run migrations once against the db container before (or the app will
-fail to find tables):
-
-```bash
-docker compose exec app node -e "console.log('app up')"
-# from the host, with DB exposed on localhost:5432:
-npm run db:setup
-```
-
-## API overview (all routes are under `/v1`)
-
-| Method | Path                   | Auth      | Description |
-|--------|------------------------|-----------|-------------|
-| POST   | `/auth/register`       | —         | Create account (role: author) |
-| POST   | `/auth/login`          | —         | Get access + refresh tokens |
-| POST   | `/auth/refresh`        | —         | Rotate refresh token |
-| POST   | `/auth/logout`         | —         | Revoke a refresh token |
-| GET    | `/auth/me`             | JWT       | Current user |
-| GET    | `/content`             | optional  | Paginated list (`?page&limit&status&category&tag&search`) |
-| GET    | `/content/:slug`       | optional  | Read one |
-| POST   | `/content`             | JWT       | Create (author+) |
-| PUT    | `/content/:slug`       | JWT       | Update (editor+) |
-| DELETE | `/content/:slug`       | JWT       | Delete (editor+) |
-| GET    | `/categories`          | —         | List categories |
-| POST/PUT/DELETE | `/categories...` | JWT | Manage (editor+) |
-| GET    | `/tags`                | —         | List tags |
-| POST/PUT/DELETE | `/tags...`     | JWT       | Manage (editor+) |
-| POST   | `/media/upload`        | JWT       | Multipart upload (`file`) |
-| GET    | `/media`               | JWT       | List media |
-| DELETE | `/media/:id`           | JWT (admin) | Delete media |
-| GET    | `/users/me`            | JWT       | Own profile |
-| PUT    | `/users/me`            | JWT       | Update own profile |
-| GET    | `/users`               | JWT admin | List users (paginated) |
-| PATCH  | `/users/:id`           | JWT admin | Update name/role/password |
-| DELETE | `/users/:id`           | JWT admin | Delete user |
-| GET    | `/health`              | —         | Liveness + DB check |
-
-### Example flow
+## Example
 
 ```bash
-# Login as seeded admin
 TOKEN=$(curl -s localhost:3000/v1/auth/login \
   -H 'Content-Type: application/json' \
   -d '{"email":"admin@example.com","password":"admin12345"}' | jq -r .accessToken)
 
-# Create a category, tag, and a published article
-curl -s localhost:3000/v1/categories -H "Authorization: Bearer $TOKEN" \
-  -H 'Content-Type: application/json' -d '{"name":"News","slug":"news"}'
-
-curl -s localhost:3000/v1/content -H "Authorization: Bearer $TOKEN" \
+curl -s localhost:3000/v1/collections/posts/entries \
+  -H "Authorization: Bearer $TOKEN" \
   -H 'Content-Type: application/json' \
-  -d '{"title":"Hello","slug":"hello","body":"First post","status":"published","categorySlugs":["news"]}'
+  -d '{"data":{"title":"Hello","body":"First post"}}'
 
-# Anonymous read shows only published content
-curl -s 'localhost:3000/v1/content?published=true' | jq .
+# after publish:
+curl -s localhost:3000/v1/delivery/posts/hello
 ```
 
 ## Scripts
 
 | Command | Purpose |
 |---------|---------|
-| `npm run start:dev` | Watch-mode dev server |
-| `npm run build` | Compile to `dist/` |
+| `npm run start:dev` | Watch-mode server |
 | `npm test` | Unit tests |
-| `npm run test:e2e` | End-to-end tests (needs a migrated + seeded DB) |
-| `npm run db:migrate` | Apply pending migrations |
-| `npm run db:generate <name>` | Generate migration from entity changes |
-| `npm run db:revert` | Revert last migration |
-| `npm run db:seed` | Idempotent seed (admin + taxonomy) |
-| `npm run db:setup` | Migrate + seed in one step |
-
-## Environment variables
-
-See `.env.example`. Validation rules live in `src/config/validation.ts` —
-the app **refuses to boot** on invalid config. `JWT_SECRET` is mandatory in
-production.
-
-## Project layout
-
-```
-src/
-├── main.ts                 # bootstrap: helmet, CORS, versioning, Swagger, uploads
-├── app.module.ts           # config, throttler, TypeORM, feature modules
-├── config/                 # typed config + Joi schema
-├── common/                 # roles decorator, roles guard
-├── auth/                   # JWT + refresh-token rotation, strategies, guards
-├── users/                  # profile + admin management
-├── content/                # content, categories, tags
-├── media/                  # upload + storage
-├── health/                 # terminus checks
-├── migrations/             # TypeORM migrations (schema source of truth)
-├── data-source.ts          # CLI DataSource (migrations)
-└── seed.ts                 # idempotent bootstrap data
-```
+| `npm run test:e2e` | End-to-end tests |
+| `npm run db:setup` | Migrate + seed |
 
 ## Security notes
 
-- Access tokens are short-lived (15 min); refresh tokens are opaque, stored hashed (SHA-256), rotated on every use, and **all sessions are revoked if a rotated token is replayed**.
-- Rate limits: global 100 req/min, auth endpoints 10–20 req/min.
-- Uploads are restricted by MIME type and size; filenames are regenerated server-side.
-- Passwords: bcrypt (cost 10). Never returned by any endpoint.
-- Production checklist: set a strong `JWT_SECRET`, `NODE_ENV=production`, terminate TLS at a reverse proxy, and back up the `pgdata` volume.
+- Public registration is off unless `allowPublicRegistration` is enabled in settings.
+- Uploads are checked by file signature, not only the client MIME type. SVG is rejected.
+- API tokens are stored hashed and shown only once at creation.
+- Refresh-token reuse revokes every session for that user.

@@ -1,3 +1,4 @@
+import { SettingsService } from '../settings/settings.service';
 import { AuthService } from './auth.service';
 import { LoginDto } from './dto/login.dto';
 import { RefreshTokenDto } from './dto/refresh-token.dto';
@@ -11,7 +12,8 @@ interface RequestWithUser {
 }
 export declare class AuthController {
     private readonly authService;
-    constructor(authService: AuthService);
+    private readonly settingsService;
+    constructor(authService: AuthService, settingsService: SettingsService);
     register(dto: RegisterDto): Promise<import("./auth.service").AuthResponse>;
     login(dto: LoginDto): Promise<import("./auth.service").AuthResponse>;
     refresh(dto: RefreshTokenDto): Promise<import("./auth.service").AuthResponse>;

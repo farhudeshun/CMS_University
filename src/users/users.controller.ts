@@ -1,50 +1,59 @@
 import {
   Body,
+  ConflictException,
   Controller,
   Delete,
   Get,
   Param,
   ParseIntPipe,
   Patch,
+  Post,
   Put,
   Query,
   Req,
+  UnauthorizedException,
   UseGuards,
 } from '@nestjs/common';
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 import * as bcrypt from 'bcryptjs';
+import { CmsAuthGuard } from '../auth/cms-auth.guard';
 import { Role, Roles } from '../common/decorators/roles.decorator';
 import { RolesGuard } from '../common/guards/roles.guard';
-import { JwtAuthGuard } from '../auth/jwt-auth.guard';
+import type { RequestWithUser } from '../common/types/auth-user';
+import { CreateUserDto } from './dto/create-user.dto';
 import { UpdateProfileDto } from './dto/update-profile.dto';
 import { UpdateUserDto } from './dto/update-user.dto';
 import { UsersService } from './users.service';
 
-interface RequestWithUser {
-  user: { id: number; email: string; role: Role };
-}
-
 @ApiTags('users')
 @ApiBearerAuth()
-@UseGuards(JwtAuthGuard, RolesGuard)
+@UseGuards(CmsAuthGuard, RolesGuard)
 @Controller('users')
 export class UsersController {
   constructor(private readonly usersService: UsersService) {}
 
   @Get('me')
   async me(@Req() req: RequestWithUser) {
-    const user = await this.usersService.findByIdOrFail(req.user.id);
+    const user = await this.usersService.findByIdOrFail(req.user!.id);
     return this.sanitize(user);
   }
 
   @Put('me')
   async updateMe(@Req() req: RequestWithUser, @Body() dto: UpdateProfileDto) {
+    const current = await this.usersService.findByIdOrFail(req.user!.id);
     const data: Record<string, unknown> = {};
     if (dto.name !== undefined) data.name = dto.name;
-    if (dto.newPassword)
+    if (dto.newPassword) {
+      if (
+        !dto.currentPassword ||
+        !(await bcrypt.compare(dto.currentPassword, current.passwordHash))
+      ) {
+        throw new UnauthorizedException('Current password is required');
+      }
       data.passwordHash = await bcrypt.hash(dto.newPassword, 10);
+    }
 
-    const user = await this.usersService.update(req.user.id, data);
+    const user = await this.usersService.update(req.user!.id, data);
     return this.sanitize(user);
   }
 
@@ -69,6 +78,23 @@ export class UsersController {
   }
 
   @Roles(Role.ADMIN)
+  @Post()
+  async create(@Body() dto: CreateUserDto) {
+    const existing = await this.usersService.findByEmail(dto.email);
+    if (existing) {
+      throw new ConflictException('Email already registered');
+    }
+    const user = await this.usersService.create({
+      email: dto.email,
+      passwordHash: await bcrypt.hash(dto.password, 10),
+      name: dto.name,
+      role: dto.role ?? Role.AUTHOR,
+      isActive: dto.isActive ?? true,
+    });
+    return this.sanitize(user);
+  }
+
+  @Roles(Role.ADMIN)
   @Get(':id')
   async findOne(@Param('id', ParseIntPipe) id: number) {
     return this.sanitize(await this.usersService.findByIdOrFail(id));
@@ -83,6 +109,7 @@ export class UsersController {
     const data: Record<string, unknown> = {};
     if (dto.name !== undefined) data.name = dto.name;
     if (dto.role !== undefined) data.role = dto.role;
+    if (dto.isActive !== undefined) data.isActive = dto.isActive;
     if (dto.newPassword)
       data.passwordHash = await bcrypt.hash(dto.newPassword, 10);
 
@@ -102,6 +129,7 @@ export class UsersController {
     email: string;
     name?: string;
     role: Role;
+    isActive?: boolean;
     createdAt: Date;
   }) {
     return {
@@ -109,6 +137,7 @@ export class UsersController {
       email: user.email,
       name: user.name,
       role: user.role,
+      isActive: user.isActive ?? true,
       createdAt: user.createdAt,
     };
   }

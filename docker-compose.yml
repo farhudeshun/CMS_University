@@ -15,11 +15,30 @@ services:
       timeout: 5s
       retries: 10
 
+  minio:
+    image: minio/minio:latest
+    command: server /data --console-address ":9001"
+    environment:
+      MINIO_ROOT_USER: minioadmin
+      MINIO_ROOT_PASSWORD: minioadmin
+    ports:
+      - "9010:9000"
+      - "9011:9001"
+    volumes:
+      - miniodata:/data
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:9000/minio/health/live"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
   app:
     build: .
     depends_on:
       db:
         condition: service_healthy
+      minio:
+        condition: service_started
     environment:
       NODE_ENV: production
       PORT: 3000
@@ -29,6 +48,15 @@ services:
       DB_PASSWORD: postgres
       DB_DATABASE: cms_service
       JWT_SECRET: ${JWT_SECRET:-change-me-in-production}
+      STORAGE_DRIVER: minio
+      MINIO_ENDPOINT: minio
+      MINIO_PORT: 9000
+      MINIO_ACCESS_KEY: ${MINIO_ACCESS_KEY:-minioadmin}
+      MINIO_SECRET_KEY: ${MINIO_SECRET_KEY:-minioadmin}
+      MINIO_BUCKET: cms-media
+      MINIO_USE_SSL: "false"
+      # Object links for browsers outside the compose network
+      MINIO_PUBLIC_URL: http://localhost:9010
       ADMIN_EMAIL: ${ADMIN_EMAIL:-admin@example.com}
       ADMIN_PASSWORD: ${ADMIN_PASSWORD:-admin12345}
     ports:
@@ -38,4 +66,5 @@ services:
 
 volumes:
   pgdata:
+  miniodata:
   uploads:

@@ -1,54 +1,50 @@
-import { BadRequestException, Module } from '@nestjs/common';
+import { Module } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { MulterModule } from '@nestjs/platform-express';
-import { randomBytes } from 'crypto';
-import { extname } from 'path';
-import { diskStorage } from 'multer';
+import { memoryStorage } from 'multer';
+import { AuthModule } from '../auth/auth.module';
+import { WebhooksModule } from '../webhooks/webhooks.module';
+import { ALLOWED_MIMETYPES } from './file-signature';
 import { MediaController } from './media.controller';
+import { MediaFolder } from './media-folder.entity';
 import { Media } from './media.entity';
 import { MediaService } from './media.service';
-
-const ALLOWED_MIMETYPES = [
-  'image/jpeg',
-  'image/png',
-  'image/gif',
-  'image/webp',
-  'image/svg+xml',
-  'application/pdf',
-  'video/mp4',
-];
+import { StorageService } from './storage/storage.service';
+import { LocalStorageService } from './storage/local-storage.service';
+import { MinioStorageService } from './storage/minio-storage.service';
 
 @Module({
   imports: [
-    TypeOrmModule.forFeature([Media]),
-    MulterModule.registerAsync({
-      inject: [ConfigService],
-      useFactory: (config: ConfigService) => ({
-        storage: diskStorage({
-          destination: config.get<string>('uploadDir', './uploads'),
-          filename: (_req, file, cb) => {
-            const safeName = `${Date.now()}-${randomBytes(6).toString('hex')}${extname(file.originalname).toLowerCase()}`;
-            cb(null, safeName);
-          },
-        }),
-        fileFilter: (_req, file, cb) => {
-          if (!ALLOWED_MIMETYPES.includes(file.mimetype)) {
-            cb(
-              new BadRequestException(
-                `File type "${file.mimetype}" is not allowed`,
-              ),
-              false,
-            );
-            return;
-          }
-          cb(null, true);
-        },
-        limits: { fileSize: 10 * 1024 * 1024 },
-      }),
+    TypeOrmModule.forFeature([Media, MediaFolder]),
+    AuthModule,
+    WebhooksModule,
+    MulterModule.register({
+      storage: memoryStorage(),
+      limits: { fileSize: 10 * 1024 * 1024 },
+      fileFilter: (_req, file, cb) => {
+        if (!ALLOWED_MIMETYPES.has(file.mimetype)) {
+          cb(new Error(`File type "${file.mimetype}" is not allowed`), false);
+          return;
+        }
+        cb(null, true);
+      },
     }),
   ],
   controllers: [MediaController],
-  providers: [MediaService],
+  providers: [
+    MediaService,
+    {
+      provide: StorageService,
+      inject: [ConfigService],
+      useFactory: (config: ConfigService) => {
+        const driver = config.get<string>('storage.driver', 'local');
+        return driver === 'minio'
+          ? new MinioStorageService(config)
+          : new LocalStorageService(config);
+      },
+    },
+  ],
+  exports: [StorageService, MediaService],
 })
 export class MediaModule {}

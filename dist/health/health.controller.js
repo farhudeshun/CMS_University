@@ -13,15 +13,28 @@ exports.HealthController = void 0;
 const common_1 = require("@nestjs/common");
 const terminus_1 = require("@nestjs/terminus");
 const swagger_1 = require("@nestjs/swagger");
+const storage_service_1 = require("../media/storage/storage.service");
 let HealthController = class HealthController {
     health;
     db;
-    constructor(health, db) {
+    storage;
+    constructor(health, db, storage) {
         this.health = health;
         this.db = db;
+        this.storage = storage;
     }
     check() {
-        return this.health.check([() => this.db.pingCheck('database')]);
+        return this.health.check([
+            () => this.db.pingCheck('database'),
+            () => this.storageCheck('storage'),
+        ]);
+    }
+    async storageCheck(key) {
+        const up = await this.storage.ping();
+        if (!up) {
+            return { [key]: { status: 'down' } };
+        }
+        return { [key]: { status: 'up' } };
     }
 };
 exports.HealthController = HealthController;
@@ -36,6 +49,7 @@ exports.HealthController = HealthController = __decorate([
     (0, swagger_1.ApiTags)('health'),
     (0, common_1.Controller)('health'),
     __metadata("design:paramtypes", [terminus_1.HealthCheckService,
-        terminus_1.TypeOrmHealthIndicator])
+        terminus_1.TypeOrmHealthIndicator,
+        storage_service_1.StorageService])
 ], HealthController);
 //# sourceMappingURL=health.controller.js.map

@@ -16,17 +16,24 @@ exports.AuthController = void 0;
 const common_1 = require("@nestjs/common");
 const swagger_1 = require("@nestjs/swagger");
 const throttler_1 = require("@nestjs/throttler");
+const settings_service_1 = require("../settings/settings.service");
 const auth_service_1 = require("./auth.service");
+const cms_auth_guard_1 = require("./cms-auth.guard");
 const login_dto_1 = require("./dto/login.dto");
 const refresh_token_dto_1 = require("./dto/refresh-token.dto");
 const register_dto_1 = require("./dto/register.dto");
-const jwt_auth_guard_1 = require("./jwt-auth.guard");
 let AuthController = class AuthController {
     authService;
-    constructor(authService) {
+    settingsService;
+    constructor(authService, settingsService) {
         this.authService = authService;
+        this.settingsService = settingsService;
     }
-    register(dto) {
+    async register(dto) {
+        const allowed = await this.settingsService.get('allowPublicRegistration', false);
+        if (!allowed) {
+            throw new common_1.ForbiddenException('Public registration is disabled');
+        }
         return this.authService.register(dto);
     }
     login(dto) {
@@ -49,7 +56,7 @@ __decorate([
     __param(0, (0, common_1.Body)()),
     __metadata("design:type", Function),
     __metadata("design:paramtypes", [register_dto_1.RegisterDto]),
-    __metadata("design:returntype", void 0)
+    __metadata("design:returntype", Promise)
 ], AuthController.prototype, "register", null);
 __decorate([
     (0, throttler_1.Throttle)({ default: { limit: 10, ttl: 60_000 } }),
@@ -75,7 +82,7 @@ __decorate([
     __metadata("design:returntype", void 0)
 ], AuthController.prototype, "logout", null);
 __decorate([
-    (0, common_1.UseGuards)(jwt_auth_guard_1.JwtAuthGuard),
+    (0, common_1.UseGuards)(cms_auth_guard_1.CmsAuthGuard),
     (0, swagger_1.ApiBearerAuth)(),
     (0, common_1.Get)('me'),
     __param(0, (0, common_1.Req)()),
@@ -86,6 +93,7 @@ __decorate([
 exports.AuthController = AuthController = __decorate([
     (0, swagger_1.ApiTags)('auth'),
     (0, common_1.Controller)('auth'),
-    __metadata("design:paramtypes", [auth_service_1.AuthService])
+    __metadata("design:paramtypes", [auth_service_1.AuthService,
+        settings_service_1.SettingsService])
 ], AuthController);
 //# sourceMappingURL=auth.controller.js.map

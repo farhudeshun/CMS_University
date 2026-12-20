@@ -16,6 +16,19 @@ exports.default = () => ({
         refreshExpiresInDays: parseInt(process.env.JWT_REFRESH_EXPIRES_DAYS ?? '7', 10),
     },
     corsOrigin: process.env.CORS_ORIGIN ?? '*',
-    uploadDir: process.env.UPLOAD_DIR ?? './uploads',
+    storage: {
+        driver: process.env.STORAGE_DRIVER ?? 'local',
+        uploadDir: process.env.UPLOAD_DIR ?? './uploads',
+        minio: {
+            endpoint: process.env.MINIO_ENDPOINT ?? 'localhost',
+            port: parseInt(process.env.MINIO_PORT ?? '9000', 10),
+            accessKey: process.env.MINIO_ACCESS_KEY ?? 'minioadmin',
+            secretKey: process.env.MINIO_SECRET_KEY ?? 'minioadmin',
+            bucket: process.env.MINIO_BUCKET ?? 'cms-media',
+            useSsl: process.env.MINIO_USE_SSL === 'true',
+            publicUrl: process.env.MINIO_PUBLIC_URL ?? '',
+            presignExpirySecs: parseInt(process.env.MINIO_PRESIGN_EXPIRY_SECS ?? '86400', 10),
+        },
+    },
 });
 //# sourceMappingURL=configuration.js.map

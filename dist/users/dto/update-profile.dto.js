@@ -15,6 +15,7 @@ const class_validator_1 = require("class-validator");
 class UpdateProfileDto {
     name;
     newPassword;
+    currentPassword;
 }
 exports.UpdateProfileDto = UpdateProfileDto;
 __decorate([
@@ -31,4 +32,10 @@ __decorate([
     (0, class_validator_1.MinLength)(8),
     __metadata("design:type", String)
 ], UpdateProfileDto.prototype, "newPassword", void 0);
+__decorate([
+    (0, swagger_1.ApiPropertyOptional)({ description: 'Required when changing password' }),
+    (0, class_validator_1.IsOptional)(),
+    (0, class_validator_1.IsString)(),
+    __metadata("design:type", String)
+], UpdateProfileDto.prototype, "currentPassword", void 0);
 //# sourceMappingURL=update-profile.dto.js.map

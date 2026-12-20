@@ -81,7 +81,9 @@ let AuthService = class AuthService {
     }
     async login(dto) {
         const user = await this.usersService.findByEmail(dto.email);
-        if (!user || !(await bcrypt.compare(dto.password, user.passwordHash))) {
+        if (!user ||
+            !user.isActive ||
+            !(await bcrypt.compare(dto.password, user.passwordHash))) {
             throw new common_1.UnauthorizedException('Invalid credentials');
         }
         return this.issueTokens(user.id, user.email, user.role, user.name);

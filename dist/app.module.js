@@ -17,13 +17,20 @@ const throttler_1 = require("@nestjs/throttler");
 const typeorm_1 = require("@nestjs/typeorm");
 const app_controller_1 = require("./app.controller");
 const app_service_1 = require("./app.service");
+const audit_module_1 = require("./audit/audit.module");
 const auth_module_1 = require("./auth/auth.module");
+const collections_module_1 = require("./collections/collections.module");
 const configuration_1 = __importDefault(require("./config/configuration"));
 const validation_1 = require("./config/validation");
 const content_module_1 = require("./content/content.module");
+const entries_module_1 = require("./entries/entries.module");
 const health_module_1 = require("./health/health.module");
+const locales_module_1 = require("./locales/locales.module");
 const media_module_1 = require("./media/media.module");
+const permissions_module_1 = require("./permissions/permissions.module");
+const settings_module_1 = require("./settings/settings.module");
 const users_module_1 = require("./users/users.module");
+const webhooks_module_1 = require("./webhooks/webhooks.module");
 let AppModule = class AppModule {
 };
 exports.AppModule = AppModule;
@@ -52,8 +59,15 @@ exports.AppModule = AppModule = __decorate([
             health_module_1.HealthModule,
             users_module_1.UsersModule,
             auth_module_1.AuthModule,
+            locales_module_1.LocalesModule,
+            collections_module_1.CollectionsModule,
+            entries_module_1.EntriesModule,
             content_module_1.ContentModule,
             media_module_1.MediaModule,
+            permissions_module_1.PermissionsModule,
+            settings_module_1.SettingsModule,
+            webhooks_module_1.WebhooksModule,
+            audit_module_1.AuditModule,
         ],
         controllers: [app_controller_1.AppController],
         providers: [app_service_1.AppService, { provide: core_1.APP_GUARD, useClass: throttler_1.ThrottlerGuard }],

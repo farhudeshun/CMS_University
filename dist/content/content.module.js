@@ -8,21 +8,18 @@ var __decorate = (this && this.__decorate) || function (decorators, target, key,
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.ContentModule = void 0;
 const common_1 = require("@nestjs/common");
-const typeorm_1 = require("@nestjs/typeorm");
-const categories_controller_1 = require("./categories.controller");
-const category_entity_1 = require("./category.entity");
-const content_entity_1 = require("./content.entity");
+const auth_module_1 = require("../auth/auth.module");
+const entries_module_1 = require("../entries/entries.module");
+const taxonomy_compat_controller_1 = require("./taxonomy.compat.controller");
 const content_controller_1 = require("./content.controller");
 const content_service_1 = require("./content.service");
-const tags_controller_1 = require("./tags.controller");
-const tag_entity_1 = require("./tag.entity");
 let ContentModule = class ContentModule {
 };
 exports.ContentModule = ContentModule;
 exports.ContentModule = ContentModule = __decorate([
     (0, common_1.Module)({
-        imports: [typeorm_1.TypeOrmModule.forFeature([content_entity_1.Content, category_entity_1.Category, tag_entity_1.Tag])],
-        controllers: [content_controller_1.ContentController, categories_controller_1.CategoriesController, tags_controller_1.TagsController],
+        imports: [entries_module_1.EntriesModule, auth_module_1.AuthModule],
+        controllers: [content_controller_1.ContentController, taxonomy_compat_controller_1.CategoriesController, taxonomy_compat_controller_1.TagsController],
         providers: [content_service_1.ContentService],
         exports: [content_service_1.ContentService],
     })
