@@ -84,3 +84,4 @@ curl -s localhost:30000/v1/delivery/posts/hello
 - Uploads are checked by file signature, not only the client MIME type. SVG is rejected.
 - API tokens are stored hashed and shown only once at creation.
 - Refresh-token reuse revokes every session for that user.
+# CMS_University
